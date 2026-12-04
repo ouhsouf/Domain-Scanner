@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Domain Scanner — analyse passive de sécurité</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--mut:#5d6675;--line:#e2e5ea;--acc:#2f6bff;
+--crit:#b3002d;--high:#e5484d;--med:#f08c00;--low:#d4a300;--info:#6b7a90;--ok:#2f9e5b}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1116;--card:#171b22;--ink:#e8ecf2;--mut:#98a2b3;--line:#262c36;--acc:#6b95ff;
+--crit:#ff4d6d;--high:#ff6b6b;--med:#ffa94d;--low:#f2c94c;--info:#8896ab;--ok:#4cc38a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:22px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+form{display:flex;gap:10px;flex-wrap:wrap}
+input[type=text]{flex:1;min-width:240px;padding:12px 14px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px}
+button{padding:12px 20px;border:0;border-radius:9px;background:var(--acc);color:#fff;font-weight:600;font-size:15px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+.auth{display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:var(--mut);font-size:13px}
+.err{color:var(--high);margin-top:12px}
+#res{margin-top:22px;display:none}
+.top{display:grid;grid-template-columns:200px 1fr;gap:18px;align-items:center}
+@media(max-width:700px){.top{grid-template-columns:1fr}}
+.ring{position:relative;width:170px;height:170px;margin:auto}
+.ring b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:40px}
+.ring small{font-size:13px;color:var(--mut);font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chip{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid var(--line);color:var(--mut)}
+.sev-critical{color:var(--crit)}.sev-high{color:var(--high)}.sev-medium{color:var(--med)}.sev-low{color:var(--low)}.sev-info{color:var(--info)}
+.bg-critical{background:var(--crit)}.bg-high{background:var(--high)}.bg-medium{background:var(--med)}.bg-low{background:var(--low)}.bg-info{background:var(--info)}
+.badge{display:inline-block;color:#fff;border-radius:6px;padding:1px 8px;font-size:11px;font-weight:700;text-transform:uppercase}
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.cat{font-size:13px}.bar{height:6px;border-radius:4px;background:var(--line);margin-top:4px;overflow:hidden}.bar i{display:block;height:100%}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin:22px 0 12px;border-bottom:1px solid var(--line)}
+.tab{background:none;color:var(--mut);padding:9px 14px;border-radius:8px 8px 0 0;font-weight:600}
+.tab.on{color:var(--acc);box-shadow:inset 0 -2px 0 var(--acc)}
+.pane{display:none}.pane.on{display:block}
+.f{border:1px solid var(--line);border-left:4px solid var(--info);border-radius:8px;padding:12px 14px;margin-bottom:10px;background:var(--card)}
+.f.critical{border-left-color:var(--crit)}.f.high{border-left-color:var(--high)}.f.medium{border-left-color:var(--med)}.f.low{border-left-color:var(--low)}
+.f h4{margin:0 0 4px;font-size:15px}.f p{margin:3px 0;color:var(--mut);font-size:13.5px;word-break:break-word}
+.f .rec{color:var(--ok)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.tools input[type=text],select{min-width:0;flex:0 1 260px;padding:8px 10px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-word}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase}
+.wrap{overflow-x:auto}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.tag{display:inline-block;padding:1px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--line);font-size:12px;margin:2px 4px 2px 0}
+.tag.risk{border-color:var(--high);color:var(--high)}
+.ipc{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;background:var(--card)}
+.kv{display:grid;grid-template-columns:170px 1fr;gap:4px 12px;font-size:13.5px}.kv dt{color:var(--mut)}.kv dd{margin:0;word-break:break-word}
+.note{color:var(--mut);font-size:12.5px;margin-top:12px}
+a{color:var(--acc)}
+.spin{display:none;margin-top:14px;color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Domain Scanner</h1>
+  <p class="sub">Analyse passive de la surface d'attaque externe d'un domaine : failles de configuration, ports/CVE connus, sous-domaines et domaines liés.</p>
+
+  <div class="card">
+    <form id="f">
+      <input type="text" id="t" placeholder="exemple.com ou https://www.exemple.com" autocomplete="off" required>
+      <button id="go">Analyser</button>
+    </form>
+    <label class="auth"><input type="checkbox" id="ok" required> Je suis autorisé à évaluer ce domaine (le mien, celui de mon organisation ou dans un cadre contractuel).</label>
+    <div class="spin" id="spin">Analyse en cours — énumération, DNS, TLS, en-têtes, Shodan InternetDB… (15 à 90 s)</div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <section id="res">
+    <div class="card top">
+      <div class="ring" id="ring"></div>
+      <div>
+        <h2 id="tgt" style="margin:0 0 8px;font-size:18px"></h2>
+        <div class="chips" id="counts"></div>
+        <div class="cats" id="cats"></div>
+      </div>
+    </div>
+
+    <div class="tabs" id="tabs"></div>
+    <div id="panes"></div>
+    <p class="note">Analyse passive : aucune exploitation ni scan de ports actif. Les CVE proviennent de Shodan InternetDB (déduites des versions détectées) et doivent être confirmées. Les sources externes peuvent être incomplètes ou temporairement indisponibles.</p>
+  </section>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const SEV={critical:"Critique",high:"Élevée",medium:"Moyenne",low:"Faible",info:"Info"};
+let D=null;
+
+$("#f").addEventListener("submit",async e=>{
+  e.preventDefault();
+  $("#err").textContent="";$("#go").disabled=true;$("#spin").style.display="block";$("#res").style.display="none";
+  try{
+    const r=await fetch("/api/scan",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({target:$("#t").value})});
+    const j=await r.json();
+    if(!r.ok)throw new Error(j.detail||"Erreur");
+    D=j;render();
+  }catch(x){$("#err").textContent=x.message}
+  finally{$("#go").disabled=false;$("#spin").style.display="none"}
+});
+
+function color(s){return s>=80?"var(--ok)":s>=50?"var(--med)":"var(--high)"}
+
+function render(){
+  $("#res").style.display="block";
+  $("#tgt").textContent=D.target+" — "+D.duration_s+" s";
+  const C=2*Math.PI*70,off=C*(1-D.score/100);
+  $("#ring").innerHTML=`<svg width="170" height="170" viewBox="0 0 170 170"><circle cx="85" cy="85" r="70" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="85" cy="85" r="70" fill="none" stroke="${color(D.score)}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}" transform="rotate(-90 85 85)"/></svg><b style="color:${color(D.score)}">${D.score}<small>Note ${esc(D.grade)} / 100</small></b>`;
+  $("#counts").innerHTML=Object.entries(D.counts).map(([k,v])=>`<span class="chip sev-${k}">${SEV[k]} : ${v}</span>`).join("");
+  $("#cats").innerHTML=Object.entries(D.categories).map(([k,v])=>`<div class="cat"><b>${esc(k)}</b> <span style="color:var(--mut)">${v.score}/100 · ${v.count} constat(s)</span><div class="bar"><i style="width:${v.score}%;background:${color(v.score)}"></i></div></div>`).join("");
+
+  const tabs=[["f",`Failles (${D.findings.length})`],["s",`Sous-domaines (${D.subdomains.length})`],["r",`Domaines liés (${D.related_domains.length})`],["e",`Ports & CVE (${Object.keys(D.exposure).length})`],["d","DNS · Web · TLS"]];
+  $("#tabs").innerHTML=tabs.map(([k,l],i)=>`<button type="button" class="tab ${i?"":"on"}" data-k="${k}">${l}</button>`).join("");
+  $("#panes").innerHTML=tabs.map(([k],i)=>`<div class="pane ${i?"":"on"}" id="p-${k}"></div>`).join("");
+  document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===b));
+    document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("on",p.id==="p-"+b.dataset.k));
+  });
+  paneFindings();paneSubs();paneRelated();paneExposure();paneDns();
+}
+
+function paneFindings(){
+  const p=$("#p-f");
+  p.innerHTML=`<div class="tools"><select id="fsev"><option value="">Toutes sévérités</option>${Object.keys(SEV).map(k=>`<option value="${k}">${SEV[k]}</option>`).join("")}</select><select id="fcat"><option value="">Toutes catégories</option>${[...new Set(D.findings.map(f=>f.category))].map(c=>`<option>${esc(c)}</option>`).join("")}</select></div><div id="fl"></div>`;
+  const draw=()=>{
+    const s=$("#fsev").value,c=$("#fcat").value;
+    const L=D.findings.filter(f=>(!s||f.severity===s)&&(!c||f.category===c));
+    $("#fl").innerHTML=L.length?L.map(f=>`<div class="f ${f.severity}"><h4><span class="badge bg-${f.severity}">${SEV[f.severity]}</span> ${esc(f.title)} <span class="chip">${esc(f.category)}</span></h4>${f.target?`<p class="mono">${esc(f.target)}</p>`:""}${f.detail?`<p>${esc(f.detail)}</p>`:""}${f.recommendation?`<p class="rec">↳ ${esc(f.recommendation)}</p>`:""}</div>`).join(""):`<p class="note">Aucun constat.</p>`;
+  };
+  $("#fsev").onchange=draw;$("#fcat").onchange=draw;draw();
+}
+
+function paneSubs(){
+  const p=$("#p-s");
+  p.innerHTML=`<div class="tools"><input type="text" id="sq" placeholder="Filtrer…"><label><input type="checkbox" id="sa"> Actifs uniquement</label></div><div class="wrap"><table><thead><tr><th>Hôte</th><th>IP</th><th>CNAME</th><th>État</th></tr></thead><tbody id="sb"></tbody></table></div><p class="note">Sources : ${Object.entries(D.sources).map(([k,v])=>`${esc(k)} (${esc(v)})`).join(" · ")}</p>`;
+  const draw=()=>{
+    const q=$("#sq").value.toLowerCase(),a=$("#sa").checked;
+    const L=D.subdomains.filter(r=>r.host.includes(q)&&(!a||r.ips.length||r.ipv6.length));
+    $("#sb").innerHTML=L.map(r=>{
+      const alive=r.ips.length||r.ipv6.length;
+      const st=r.unresolved?"non résolu":alive?"actif":r.cname?"CNAME orphelin":"inactif";
+      const col=alive?"var(--ok)":r.cname&&!r.unresolved?"var(--high)":"var(--mut)";
+      return `<tr><td class="mono">${esc(r.host)}</td><td class="mono">${esc(r.ips.concat(r.ipv6).slice(0,3).join(", "))}</td><td class="mono">${esc(r.cname||"")}</td><td style="color:${col}">${st}</td></tr>`}).join("")||`<tr><td colspan="4" class="note">Aucun résultat.</td></tr>`;
+  };
+  $("#sq").oninput=draw;$("#sa").onchange=draw;draw();
+}
+
+function paneRelated(){
+  const p=$("#p-r");
+  const rels=[...new Set(D.related_domains.flatMap(x=>x.relations))];
+  p.innerHTML=`<div class="tools"><input type="text" id="rq" placeholder="Filtrer…"><select id="rr"><option value="">Toutes relations</option>${rels.map(r=>`<option>${esc(r)}</option>`).join("")}</select></div><div class="wrap"><table><thead><tr><th>Domaine</th><th>Relation</th><th>Hôtes observés</th></tr></thead><tbody id="rb"></tbody></table></div><p class="note">Domaines détectés via certificats partagés, MX, NS, SPF, SAN TLS et CNAME. Un lien technique n'implique pas forcément une appartenance à la même organisation (hébergeurs, CDN, messagerie).</p>`;
+  const draw=()=>{
+    const q=$("#rq").value.toLowerCase(),r=$("#rr").value;
+    const L=D.related_domains.filter(x=>x.domain.includes(q)&&(!r||x.relations.includes(r)));
+    $("#rb").innerHTML=L.map(x=>`<tr><td class="mono">${esc(x.domain)}</td><td>${x.relations.map(r=>`<span class="tag">${esc(r)}</span>`).join("")}</td><td class="mono">${esc(x.hosts.join(", "))}</td></tr>`).join("")||`<tr><td colspan="3" class="note">Aucun domaine lié détecté.</td></tr>`;
+  };
+  $("#rq").oninput=draw;$("#rr").onchange=draw;draw();
+}
+
+function paneExposure(){
+  const p=$("#p-e"),E=Object.entries(D.exposure);
+  const RISK=new Set([21,23,445,1433,3306,3389,5432,5900,5984,6379,9200,11211,27017,2375,502,102,44818,47808]);
+  p.innerHTML=(E.length?E.map(([ip,d])=>`<div class="ipc"><b class="mono">${esc(ip)}</b> <span class="note">${esc((d.hosts||[]).join(", "))}</span>
+    <dl class="kv" style="margin-top:8px">
+    <dt>Ports ouverts</dt><dd>${(d.ports||[]).map(x=>`<span class="tag ${RISK.has(x)?"risk":""}">${x}</span>`).join("")||"—"}</dd>
+    <dt>CVE (${(d.vulns||[]).length})</dt><dd>${(d.vulns||[]).map(v=>/^CVE-\d{4}-\d+$/.test(v)?`<a class="tag" target="_blank" rel="noopener noreferrer" href="https://nvd.nist.gov/vuln/detail/${v}">${v}</a>`:"").join("")||"—"}</dd>
+    <dt>Technologies</dt><dd>${(d.cpes||[]).map(c=>`<span class="tag">${esc(c)}</span>`).join("")||"—"}</dd>
+    <dt>Tags</dt><dd>${(d.tags||[]).map(c=>`<span class="tag">${esc(c)}</span>`).join("")||"—"}</dd></dl></div>`).join(""):`<p class="note">Aucune donnée Shodan InternetDB pour les ${D.ips_checked} IP publiques vérifiées.</p>`)+`<p class="note">${D.ips_checked} IP publique(s) interrogée(s).</p>`;
+}
+
+function paneDns(){
+  const d=D.dns,w=D.web||{},t=D.tls||{},h=w.headers||{};
+  const kv=(k,v)=>`<dt>${esc(k)}</dt><dd>${v}</dd>`;
+  const list=a=>(a&&a.length)?a.map(x=>`<div class="mono">${esc(x)}</div>`).join(""):"—";
+  const HDR=["strict-transport-security","content-security-policy","x-frame-options","x-content-type-options","referrer-policy","permissions-policy"];
+  $("#p-d").innerHTML=`<div class="card"><h3 style="margin-top:0">DNS & messagerie</h3><dl class="kv">
+    ${kv("A / AAAA",list(d.A.concat(d.AAAA)))}${kv("MX",list(d.MX))}${kv("NS",list(d.NS))}
+    ${kv("SPF",list(d.TXT.filter(x=>x.toLowerCase().startsWith("v=spf1"))))}${kv("DMARC",list(d.DMARC))}
+    ${kv("CAA",list(d.CAA))}${kv("DNSSEC",d.DNSKEY.length?"activé":"non détecté")}</dl></div>
+  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">TLS</h3><dl class="kv">
+    ${t.error&&!t.valid?kv("Erreur",esc(t.error)):""}
+    ${t.version?kv("Protocole",esc(t.version)+" · "+esc(t.cipher)):""}${t.issuer?kv("Émetteur",esc(t.issuer)):""}
+    ${t.not_after?kv("Expiration",esc(t.not_after.slice(0,10))+" ("+t.days_left+" j)"):""}</dl></div>
+  <div class="card" style="margin-top:12px"><h3 style="margin-top:0">Web</h3>${w.reachable?`<dl class="kv">
+    ${kv("URL finale",`<span class="mono">${esc(w.url)}</span> (${w.status})`)}
+    ${kv("Serveur",esc(h.server||"—"))}${kv("HTTP → HTTPS",w.http_redirects_to_https===null?"inconnu":w.http_redirects_to_https?"oui":"non")}
+    ${kv("security.txt",w.security_txt===null?"inconnu":w.security_txt?"présent":"absent")}
+    ${HDR.map(k=>kv(k,h[k]?`<span style="color:var(--ok)">présent</span> <span class="mono">${esc(h[k].slice(0,120))}</span>`:`<span style="color:var(--high)">absent</span>`)).join("")}</dl>`:`<p class="note">Site non joignable (${esc(w.error||"")}).</p>`}</div>`;
+}
+</script>
+</body>
+</html>
